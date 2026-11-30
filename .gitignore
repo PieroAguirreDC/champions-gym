@@ -21,6 +21,7 @@ override.tf.json
 *.pem
 *.key
 credenciales*
+!*.java
 
 # ---------- Editores y sistema ----------
 .idea/
