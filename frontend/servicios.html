@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Champion's Gym | Servicios</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body data-pagina="servicios">
+  <header class="barra">
+    <a class="marca" href="index.html">Champion's Gym</a>
+    <nav>
+      <a href="index.html">Inicio</a>
+      <a href="servicios.html" aria-current="page">Servicios</a>
+    </nav>
+  </header>
+
+  <main>
+    <section>
+      <h2>Planes</h2>
+      <div class="tarjetas" id="planes"></div>
+    </section>
+
+    <!-- Sin sesion: inscripcion e ingreso -->
+    <section class="columnas" id="sin-sesion">
+      <form id="form-registro">
+        <h2>Inscríbete</h2>
+        <label>Nombre completo <input name="nombre" required maxlength="120"></label>
+        <label>Email <input name="email" type="email" required></label>
+        <label>DNI <input name="dni" required pattern="\d{8}" title="8 dígitos"></label>
+        <label>Contraseña <input name="password" type="password" required minlength="8"></label>
+        <button class="boton">Crear cuenta</button>
+      </form>
+
+      <form id="form-login">
+        <h2>Ingresa</h2>
+        <label>Email <input name="email" type="email" required></label>
+        <label>Contraseña <input name="password" type="password" required></label>
+        <button class="boton">Ingresar</button>
+      </form>
+    </section>
+
+    <!-- Con sesion: reservas -->
+    <section id="con-sesion" hidden>
+      <p>Hola, <strong id="nombre-socio"></strong> · <button class="enlace" id="salir">Cerrar sesión</button></p>
+
+      <form id="form-reserva">
+        <h2>Reserva tu turno (1 hora)</h2>
+        <label>Sede <select name="sedeId" id="select-sedes" required></select></label>
+        <label>Día y hora <input name="fechaHora" type="datetime-local" step="3600" required></label>
+        <button class="boton">Reservar</button>
+      </form>
+
+      <h2>Mis reservas</h2>
+      <ul id="mis-reservas"></ul>
+    </section>
+
+    <p class="aviso" id="aviso" role="alert" hidden></p>
+  </main>
+
+  <footer>Trujillo · Chiclayo · <span id="version"></span></footer>
+  <script src="app.js"></script>
+</body>
+</html>
