@@ -1,0 +1,47 @@
+# Infracost: en cada pull request que toca infra/, estima cuanto costaria AWS al mes
+
+name: infracost
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infracost.yml"
+
+permissions:
+  contents: read
+  pull-requests: write 
+
+jobs:
+  infracost:
+    name: infracost
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar Infracost
+        uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      #1. Costo de la rama de destino 
+      - name: Codigo de la rama de destino
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - name: Costo de la rama de destino
+        run: infracost breakdown --path=infra --format=json --out-file=/tmp/infracost-base.json
+
+      #2. Costo con los cambios del pull request
+      - name: Codigo del pull request
+        uses: actions/checkout@v7
+
+      - name: Diferencia de costo
+        run: infracost diff --path=infra --format=json --compare-to=/tmp/infracost-base.json --out-file=/tmp/infracost.json
+
+      #3. Comentario en el pull request 
+      - name: Comentario con el costo
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: infracost comment github --path=/tmp/infracost.json --repo="$GITHUB_REPOSITORY" --github-token="$GITHUB_TOKEN" --pull-request="$PR" --behavior=update

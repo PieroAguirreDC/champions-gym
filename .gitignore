@@ -32,3 +32,8 @@ Thumbs.db
 
 # ---------- Resultados de las pruebas de carga ----------
 pruebas/carga/resultados/
+
+# ---------- Reportes de Checkov y plan en JSON para OPA ----------
+checkov-reporte/
+results_*.sarif
+*.tfplan.json
