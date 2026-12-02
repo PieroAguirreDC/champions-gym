@@ -25,3 +25,9 @@ variable "sg_alb_id" {
 variable "app_port" {
   type = number
 }
+
+variable "log_retention_days" {
+  description = "Dias que se guardan los logs de acceso (RNF 6)"
+  type        = number
+  default     = 30
+}
