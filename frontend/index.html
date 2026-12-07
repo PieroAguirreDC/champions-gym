@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Champion's Gym | Inicio</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body data-pagina="inicio">
+  <header class="barra">
+    <a class="marca" href="index.html">Champion's Gym</a>
+    <nav>
+      <a href="index.html" aria-current="page">Inicio</a>
+      <a href="servicios.html">Servicios</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="portada">
+      <h1>Entrena sin colas</h1>
+      <p>Revisa el aforo de tu sede antes de salir de casa y reserva tu turno en segundos.</p>
+      <a class="boton" href="servicios.html">Ver planes e inscribirme</a>
+    </section>
+
+    <section>
+      <h2>Aforo en tiempo real</h2>
+      <p class="nota" id="turno">Cargando...</p>
+      <div class="tarjetas" id="sedes"></div>
+      <p class="aviso" id="aviso-sedes" role="alert" hidden></p>
+    </section>
+  </main>
+
+  <footer>Trujillo · Chiclayo · <span id="version"></span></footer>
+  <script src="app.js"></script>
+</body>
+</html>

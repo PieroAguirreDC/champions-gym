@@ -12,9 +12,9 @@ Atributos de calidad del proyecto: **Disponibilidad** y **Escalabilidad**.
 | Qué | Camino |
 |---|---|
 | Páginas (`/`, `/servicios.html`) | Socio → CloudFront + WAF → S3 |
-| API (`/api/...`) | Socio → CloudFront + WAF → API Gateway → VPC Link → tareas Fargate (2 zonas) → RDS PostgreSQL Multi-AZ |
-| Salida de las tareas a internet | Internet Gateway → ECR, CloudWatch, SES y Mercado Pago |
-| Aviso de pago (webhook) | Mercado Pago → CloudFront → API Gateway → tareas Fargate |
+| API (`/api/...`) | Socio → CloudFront + WAF → API Gateway → VPC Link → ALB interno → tareas Fargate (2 zonas, subredes privadas) → RDS PostgreSQL Multi-AZ |
+| Salida de las tareas a internet | NAT Gateway de su zona → Internet Gateway → ECR, CloudWatch, SES y Mercado Pago |
+| Aviso de pago (webhook) | Mercado Pago → CloudFront → API Gateway → VPC Link → ALB interno → tareas Fargate |
 
 ## Estructura del repositorio
 
@@ -23,7 +23,7 @@ Atributos de calidad del proyecto: **Disponibilidad** y **Escalabilidad**.
 | `app/` | API Spring Boot: módulos `suscripciones`, `aforo`, `pagos`, `correos` y `comun` |
 | `frontend/` | Landing (inicio y servicios) que se publica en S3 |
 | `infra/bootstrap/` | Lo que se crea una sola vez: bucket del estado, ECR, usuarios del equipo y roles de GitHub |
-| `infra/modules/` | Módulos de Terraform (red, base de datos, ECS, API Gateway, web...) |
+| `infra/modules/` | Módulos de Terraform (red, base de datos, ECS, API Gateway y ALB, web...) |
 | `infra/*.tf` | Raíz de Terraform del entorno `prod`: un archivo por componente |
 | `qa/` | Configuración del QA local con docker-compose (nunca toca AWS) |
 | `pruebas/carga/` | Pruebas de carga con k6 |
@@ -47,3 +47,42 @@ Atributos de calidad del proyecto: **Disponibilidad** y **Escalabilidad**.
 ## Versiones
 
 Cada fase termina con una versión en *Releases*: `v0.1.0` (fase 1), `v0.2.0` (fase 2), `v0.3.0` (fase 3) y `v1.0.0` (entrega final).
+
+## QA local (sin AWS)
+
+```bash
+docker compose up --build        # web en http://localhost:8081 y API en http://localhost:8080/api
+docker compose up -d bd          # solo PostgreSQL, para correr las pruebas
+cd app && ./mvnw verify          # pruebas de la API
+```
+
+## Despliegue inicial (fase 1)
+
+Lo hace solo Fabrizio, administrador de la cuenta AWS, desde su PC. Desde la fase 2 despliega GitHub Actions.
+Necesita AWS CLI con un usuario administrador, Docker y Terraform 1.14.8.
+
+```bash
+# 0. Una sola vez: bucket del estado, ECR y usuarios del equipo
+cd infra/bootstrap && terraform init && terraform apply && cd ../..
+
+# 1. Imagen de la API: la etiqueta es el SHA del commit
+SHA=$(git rev-parse HEAD)
+REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.sa-east-1.amazonaws.com
+aws ecr get-login-password --region sa-east-1 | docker login --username AWS --password-stdin "$REGISTRY"
+docker build -t "$REGISTRY/champions-gym-api:$SHA" app
+docker push "$REGISTRY/champions-gym-api:$SHA"
+
+# 2. Infraestructura (RDS Multi-AZ y CloudFront tardan entre 20 y 30 minutos)
+cd infra
+terraform init -backend-config=envs/prod.backend.hcl
+terraform apply -var-file=envs/prod.tfvars -var="image_tag=$SHA"
+
+# 3. Web en S3 y limpieza de la cache de CloudFront
+aws s3 sync ../frontend "s3://$(terraform output -raw frontend_bucket)" --delete
+MSYS_NO_PATHCONV=1 aws cloudfront create-invalidation --distribution-id "$(terraform output -raw cloudfront_distribution_id)" --paths "/*"
+
+# 4. Prueba: debe responder {"version":"<SHA>"}
+curl "$(terraform output -raw cloudfront_url)/api/version"
+```
+
+`MSYS_NO_PATHCONV=1` solo hace falta en Git Bash (Windows): evita que convierta `/*` en una ruta de Windows.
