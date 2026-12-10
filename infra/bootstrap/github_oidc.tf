@@ -5,6 +5,23 @@ variable "github_repo" {
   default     = "PieroAguirreDC/champions-gym"
 }
 
+variable "github_owner_id" {
+  description = "ID numerico del dueno en GitHub (claim sub del token OIDC)."
+  type        = string
+  default     = "202340599"
+}
+
+variable "github_repo_id" {
+  description = "ID numerico del repositorio en GitHub (claim sub del token OIDC)."
+  type        = string
+  default     = "1452017542"
+}
+
+locals {
+  # GitHub agrega los IDs inmutables al claim sub: repo:dueno@id/repo@id:evento
+  github_repo_subject = "repo:${split("/", var.github_repo)[0]}@${var.github_owner_id}/${split("/", var.github_repo)[1]}@${var.github_repo_id}"
+}
+
 resource "aws_iam_openid_connect_provider" "github" {
   url            = "https://token.actions.githubusercontent.com"
   client_id_list = ["sts.amazonaws.com"]
@@ -30,8 +47,8 @@ data "aws_iam_policy_document" "deploy_trust" {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${var.github_repo}:environment:produccion", # deploy y apagar, despues de la aprobacion
-        "repo:${var.github_repo}:ref:refs/heads/main",    # rollback
+        "${local.github_repo_subject}:environment:produccion", # deploy y apagar, despues de la aprobacion
+        "${local.github_repo_subject}:ref:refs/heads/main",    # rollback
       ]
     }
   }
@@ -100,8 +117,8 @@ data "aws_iam_policy_document" "plan_trust" {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${var.github_repo}:pull_request",
-        "repo:${var.github_repo}:ref:refs/heads/main",
+        "${local.github_repo_subject}:pull_request",
+        "${local.github_repo_subject}:ref:refs/heads/main",
       ]
     }
   }
