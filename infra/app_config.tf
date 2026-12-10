@@ -16,6 +16,9 @@ locals {
 
 # ---------- Joaquin ----------
 locals {
-  app_env_joaquin     = {}
+  app_env_joaquin = {
+    APP_CORREO_PROVEEDOR = "ses"
+    APP_CORREO_REMITENTE = var.correo_remitente
+  }
   app_secrets_joaquin = {}
 }
