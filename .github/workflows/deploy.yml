@@ -1,0 +1,146 @@
+# CD: cada merge a main prepara el plan; un integrante lo aprueba y recien ahi se aplica.
+# Tambien sirve para "encender" despues de apagar (Run workflow).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # para entrar a AWS con el rol "deploy" (OIDC, sin claves)
+
+concurrency:
+  group: aws-prod # nunca dos despliegues a la vez
+  cancel-in-progress: false
+
+env:
+  IMAGE_TAG: ${{ github.sha }}
+  # Los correos no se escriben en el repositorio: vienen de las variables de GitHub (paso J3.1).
+  TF_VAR_correo_remitente: ${{ vars.CORREO_REMITENTE }}
+  TF_VAR_correo_alertas: ${{ vars.CORREO_ALERTAS }}
+
+jobs:
+  # ---------- 1. Plan y revisiones (rol de solo lectura) ----------
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.8
+          terraform_wrapper: false
+
+      - name: Plan (no toca nada)
+        run: |
+          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          terraform plan -input=false -lock=false -var-file=envs/prod.tfvars -var="image_tag=$IMAGE_TAG" -out=prod.tfplan
+          terraform show -json prod.tfplan > prod.tfplan.json
+          terraform show -no-color prod.tfplan > plan.txt
+
+      - name: Checkov y politicas OPA sobre el plan
+        working-directory: .
+        run: |
+          pipx run checkov==3.4.3 --config-file .checkov.yaml --framework terraform_plan -f infra/prod.tfplan.json
+          docker run --rm -v "$PWD":/project -w /project openpolicyagent/conftest:v0.71.1 test infra/prod.tfplan.json -p policy --all-namespaces
+
+      - name: Resumen del plan para quien aprueba
+        run: |
+          {
+            echo "### Plan de Terraform ($IMAGE_TAG)"
+            echo '```'
+            grep -E "^Plan:|^No changes" plan.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # El plan aprobado es el que se aplica (se guarda 1 dia).
+      - uses: actions/upload-artifact@v6
+        with:
+          name: plan-prod
+          path: infra/prod.tfplan
+          retention-days: 1
+
+  # ---------- 2. Aprobacion y despliegue (rol deploy) ----------
+  deploy:
+    needs: plan
+    runs-on: ubuntu-latest
+    # El entorno "produccion" pide la aprobacion de un integrante antes de empezar este trabajo.
+    environment: produccion
+    timeout-minutes: 60 # un despliegue normal tarda menos de 15 min (RNF 2); encender de cero, ~40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: plan-prod
+          path: infra
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Login en ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: 1. Imagen de la API (docker build y docker push a ECR)
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+        run: |
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids imageTag="$IMAGE_TAG" > /dev/null 2>&1; then
+            echo "La imagen $IMAGE_TAG ya esta en ECR."
+          else
+            docker build -t "$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" app
+            docker push "$REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          fi
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.8
+          terraform_wrapper: false
+
+      - name: 2. Infraestructura (aplica el plan aprobado; actualiza el servicio ECS)
+        working-directory: infra
+        run: |
+          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          terraform apply -input=false prod.tfplan
+          {
+            echo "URL=$(terraform output -raw cloudfront_url)"
+            echo "BUCKET=$(terraform output -raw frontend_bucket)"
+            echo "DISTRIBUCION=$(terraform output -raw cloudfront_distribution_id)"
+          } >> "$GITHUB_ENV"
+
+      - name: 3. Web (S3 y limpiar la cache de CloudFront)
+        run: |
+          aws s3 sync frontend/ "s3://$BUCKET" --delete
+          aws cloudfront create-invalidation --distribution-id "$DISTRIBUCION" --paths "/*" > /dev/null
+
+      - name: 4. Esperar a que responda la version nueva (max. 10 min)
+        run: |
+          for i in $(seq 1 40); do
+            v=$(curl -s --max-time 5 "$URL/api/version" | jq -r '.version' 2>/dev/null || true)
+            echo "Intento $i: version en linea = ${v:-ninguna}"
+            if [ "$v" = "$IMAGE_TAG" ]; then
+              echo "### Desplegado: $URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::La version $IMAGE_TAG no quedo en linea. Revisen el servicio en ECS: el circuit breaker pudo volver a la version anterior."
+          exit 1
