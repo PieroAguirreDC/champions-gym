@@ -1,0 +1,67 @@
+# Checkov: revision de seguridad de Terraform (fase 2, paso J2.1).
+# BLOQUEA: si encuentra un problema nuevo, el pull request no se puede unir.
+# Las reglas de abajo se saltan A PROPOSITO: son decisiones del diseno, cada una con su motivo.
+# Un problema nuevo se corrige en el codigo; solo si es una decision del diseno se agrega aqui con su motivo.
+framework:
+  - terraform
+directory:
+  - infra
+compact: true
+skip-check:
+  # La API no usa autorizacion de API Gateway: la protegen el header X-Origin-Verify, CloudFront y el WAF.
+  - CKV_AWS_309
+  # RDS y ALB sin proteccion contra borrado: el workflow "apagar" destruye todo para ahorrar.
+  - CKV_AWS_293
+  - CKV_AWS_150
+  # Logs por 30 dias (RNF 6), no 1 ano.
+  - CKV_AWS_338
+  # Cifrado con las claves administradas por AWS; una clave KMS propia cuesta y no la pide ningun RNF.
+  - CKV_AWS_158
+  - CKV_AWS_337
+  - CKV_AWS_26
+  # ALB interno: no tiene IP publica y solo lo alcanza el VPC Link dentro de la VPC.
+  # El HTTPS del usuario termina en CloudFront y API Gateway; dentro de la VPC va por HTTP 8080.
+  - CKV_AWS_2
+  - CKV_AWS_103
+  - CKV2_AWS_20
+  - CKV_AWS_378
+  # Una sola region (sa-east-1): sin replica de S3 ni origen de respaldo en CloudFront.
+  - CKV_AWS_144
+  - CKV_AWS_310
+  # Los socios estan en Peru, pero no se bloquean paises.
+  - CKV_AWS_374
+  # Sin dominio propio CloudFront usa su certificado (*.cloudfront.net); con dominio (J4.4) usa ACM y TLS 1.2.
+  - CKV_AWS_174
+  - CKV2_AWS_42
+  # Revision del plan: el WAF se crea en J4.2 y su ARN recien se conoce al aplicar.
+  - CKV_AWS_68
+  # Usuarios de solo lectura para Piero y Joaquin con consola (RNF 1); no hay SSO en una cuenta personal.
+  - CKV_AWS_273
+  - CKV2_AWS_22
+  # Falso positivo: los grupos de seguridad se usan en otros modulos (VPC Link, ALB, ECS y RDS).
+  - CKV2_AWS_5
+  # Registros extra que cuestan y no pide ningun RNF (la actividad ya queda en los logs de API Gateway, ECS y RDS).
+  - CKV_AWS_91
+  - CKV_AWS_18
+  - CKV_AWS_86
+  - CKV2_AWS_11
+  - CKV2_AWS_31
+  - CKV2_AWS_30
+  - CKV_AWS_65
+  - CKV_AWS_118
+  - CKV_AWS_353
+  # Bucket de la web (el del estado si las cumple): se vuelve a publicar desde Git, asi que no necesita
+  # versiones, ciclo de vida ni avisos. Usa el cifrado de S3 porque CloudFront (OAC) no puede leer
+  # archivos cifrados con la clave KMS administrada por AWS.
+  - CKV_AWS_21
+  - CKV2_AWS_61
+  - CKV2_AWS_62
+  - CKV_AWS_145
+  # La BD usa usuario y contrasena guardada en SSM, no autenticacion IAM.
+  - CKV_AWS_161
+  # TEMPORAL: los logs de acceso de API Gateway y los de PostgreSQL llegan en J3.2 (ese paso quita estas dos lineas).
+  - CKV_AWS_76
+  - CKV_AWS_129
+  # La API es Java con Logback, no usa Log4j.
+  - CKV_AWS_192
+  - CKV2_AWS_47

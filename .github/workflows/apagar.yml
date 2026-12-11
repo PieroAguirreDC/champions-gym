@@ -1,0 +1,48 @@
+# Apagar: destruye todo lo de infra/ para no gastar (el bootstrap, ECR y los secretos de SSM se quedan).
+# Encender de nuevo: Actions -> deploy -> Run workflow.
+name: apagar
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: "Escribe APAGAR para destruir la infraestructura"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-prod
+  cancel-in-progress: false
+
+jobs:
+  destroy:
+    if: ${{ inputs.confirmar == 'APAGAR' }}
+    runs-on: ubuntu-latest
+    environment: produccion # tambien pide la aprobacion de un integrante
+    timeout-minutes: 60
+    env:
+      TF_VAR_correo_remitente: ${{ vars.CORREO_REMITENTE }}
+      TF_VAR_correo_alertas: ${{ vars.CORREO_ALERTAS }}
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.8
+
+      - name: Terraform destroy
+        run: |
+          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          terraform destroy -input=false -auto-approve -var-file=envs/prod.tfvars -var="image_tag=apagado"
