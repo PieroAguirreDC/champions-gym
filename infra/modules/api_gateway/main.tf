@@ -4,7 +4,7 @@ locals {
 
 resource "aws_lb" "api" {
   name                       = "${local.name}-alb"
-  internal                   = true 
+  internal                   = true
   load_balancer_type         = "application"
   subnets                    = var.app_subnet_ids
   security_groups            = [var.sg_alb_id]
@@ -17,7 +17,7 @@ resource "aws_lb_target_group" "api" {
   protocol             = "HTTP"
   target_type          = "ip"
   vpc_id               = var.vpc_id
-  deregistration_delay = 30 
+  deregistration_delay = 30
 
   health_check {
     path                = "/api/actuator/health/liveness"
@@ -30,8 +30,8 @@ resource "aws_lb_target_group" "api" {
 
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.api.arn
-  port              = var.app_port 
-  protocol          = "HTTP"       
+  port              = var.app_port
+  protocol          = "HTTP"
 
   default_action {
     type             = "forward"
