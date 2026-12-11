@@ -65,3 +65,7 @@ skip-check:
   # La API es Java con Logback, no usa Log4j.
   - CKV_AWS_192
   - CKV2_AWS_47
+    # Spring Boot (Tomcat) escribe archivos temporales en el disco del contenedor.
+  - CKV_AWS_336
+  # Las tareas salen por el NAT Gateway a ECR, CloudWatch, SES y Mercado Pago, y llegan a RDS por el 5432.
+  - CKV_AWS_382
