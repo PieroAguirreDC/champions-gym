@@ -86,3 +86,25 @@ curl "$(terraform output -raw cloudfront_url)/api/version"
 ```
 
 `MSYS_NO_PATHCONV=1` solo hace falta en Git Bash (Windows): evita que convierta `/*` en una ruta de Windows.
+
+## CI/CD (fase 2)
+
+| Workflow | Cuándo corre | Qué hace |
+|---|---|---|
+| `ci` | En cada pull request a `develop` o `main` | Pruebas de la API con PostgreSQL y build de la imagen; `terraform fmt` y `validate`, Checkov (código y claves), `plan` (solo lectura), Checkov del plan y políticas OPA de `policy/`. Si algo falla, el PR no se une |
+| `infracost` | En cada pull request a `develop` o `main` que toca `infra/` | Infracost lee el Terraform y comenta en el PR el costo mensual estimado de AWS y cuánto sube o baja. Solo informa: lo que no se puede pasar, como un tercer NAT Gateway, lo bloquea la política OPA `costos.rego` |
+| `deploy` | Al unir a `main` (o con *Run workflow*) | Plan revisado con Checkov y OPA; **espera la aprobación** del entorno `produccion`; imagen a ECR, aplica ese plan (actualiza el servicio ECS), web a S3 y espera a que responda la versión nueva |
+| `rollback` | Manual | Vuelve el servicio ECS a la definición de tarea anterior (RNF 9) |
+| `apagar` | Manual, escribiendo `APAGAR` y con aprobación | `terraform destroy` de todo `infra/` (el bootstrap y ECR se quedan) |
+| `drift` | Lunes a viernes, 8 a. m. | Compara AWS con el código y falla si alguien cambió algo a mano |
+
+**Seguridad y costo en el pipeline:** Checkov revisa el código de Terraform y el plan en el `ci` y otra vez en el `deploy`, y bloquea si encuentra un problema de seguridad. Infracost estima el costo mensual en cada pull request y solo informa.
+
+GitHub Actions entra a AWS con roles de IAM por OIDC, sin claves de AWS guardadas en GitHub:
+- `champions-gym-github-deploy`: solo el entorno `produccion` (deploy y apagar, ya aprobados) y el rollback desde `main`.
+- `champions-gym-github-plan`: solo lectura; pull requests, plan del deploy y drift.
+
+Variables del repositorio (*Settings → Secrets and variables → Actions → Variables*): `AWS_REGION`, `AWS_DEPLOY_ROLE_ARN`, `AWS_PLAN_ROLE_ARN`, `ECR_REPOSITORY` y, desde la fase 3, `CORREO_REMITENTE` (y `CORREO_ALERTAS` si quieren alarmas por correo). Ningún correo se escribe en el repositorio.
+Secreto del repositorio (*Settings → Secrets and variables → Actions → Secrets*): `INFRACOST_CLI_AUTHENTICATION_TOKEN`, el token del CLI de Infracost.
+
+Encender después de apagar: *Actions → deploy → Run workflow* y aprobar (tarda unos 30 minutos).
