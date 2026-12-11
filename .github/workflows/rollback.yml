@@ -1,0 +1,73 @@
+# Rollback manual (RNF 9): vuelve el servicio a una definicion de tarea anterior
+# (misma imagen y misma configuracion de esa version). Actions -> rollback -> Run workflow.
+name: rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Revision a la que se vuelve (vacio = la anterior a la actual)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: aws-prod
+  cancel-in-progress: false
+
+env:
+  CLUSTER: champions-gym-prod-cluster
+  SERVICIO: champions-gym-prod-api
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Elegir la version
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          actual=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICIO" \
+            --query 'services[0].taskDefinition' --output text)
+          familia=$(echo "$actual" | cut -d/ -f2 | cut -d: -f1)
+          revision_actual=${actual##*:}
+          destino="$familia:${REVISION:-$((revision_actual - 1))}"
+          version=$(aws ecs describe-task-definition --task-definition "$destino" \
+            --query "taskDefinition.containerDefinitions[0].environment[?name=='APP_VERSION'].value | [0]" --output text)
+          echo "Ahora: $familia:$revision_actual -> vuelve a: $destino (version $version)"
+          echo "DESTINO=$destino" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Volver a esa version y esperar a que quede estable
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICIO" --task-definition "$DESTINO" > /dev/null
+          aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICIO"
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.8
+          terraform_wrapper: false
+
+      - name: Comprobar por CloudFront
+        working-directory: infra
+        run: |
+          terraform init -input=false -backend-config=envs/prod.backend.hcl > /dev/null
+          url=$(terraform output -raw cloudfront_url)
+          v=$(curl -s --max-time 5 "$url/api/version" | jq -r '.version')
+          echo "Version en linea: $v"
+          test "$v" = "$VERSION"
+          {
+            echo "### Rollback listo a $DESTINO"
+            echo "Ahora hagan **Revert** del PR que fallo en GitHub; si no, el proximo deploy trae de vuelta la version mala."
+          } >> "$GITHUB_STEP_SUMMARY"
