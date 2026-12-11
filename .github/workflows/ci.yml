@@ -1,0 +1,117 @@
+# CI: corre en cada pull request. Si algo falla, el PR no se puede unir
+name: ci
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  app:
+    name: app
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: gym
+          POSTGRES_USER: gym_admin
+          POSTGRES_PASSWORD: local123
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gym_admin -d gym"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Pruebas de la API (con PostgreSQL)
+        working-directory: app
+        run: mvn -B verify
+
+      - name: Construir la imagen (sin subirla)
+        run: docker build -t champions-gym-api:ci app
+
+  terraform:
+    name: terraform
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write 
+      security-events: write 
+    env:
+      TF_VAR_correo_remitente: ${{ vars.CORREO_REMITENTE }}
+      TF_VAR_correo_alertas: ${{ vars.CORREO_ALERTAS }}
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.14.8
+          terraform_wrapper: false
+
+      - name: 1. Formato
+        run: terraform fmt -check -recursive
+
+      - name: 1. Validar bootstrap
+        working-directory: infra/bootstrap
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Instalar Checkov
+        run: pipx install checkov==3.4.3
+
+      - name: 2. Checkov del codigo de Terraform
+        working-directory: .
+        run: checkov --config-file .checkov.yaml -o cli -o sarif --output-file-path console,checkov-reporte/results_sarif.sarif
+
+      - name: 2. Checkov busca claves y contrasenas en todo el repositorio
+        working-directory: .
+        run: checkov -d . --framework secrets --compact
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: 3. Init y validar
+        run: |
+          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          terraform validate
+
+      - name: 3. Plan (solo muestra los cambios, no toca nada)
+        run: |
+          terraform plan -input=false -lock=false -var-file=envs/prod.tfvars -var="image_tag=${{ github.event.pull_request.head.sha }}" -out=prod.tfplan
+          terraform show -json prod.tfplan > prod.tfplan.json
+
+      - name: 4. Checkov del plan
+        working-directory: .
+        run: checkov --config-file .checkov.yaml --framework terraform_plan -f infra/prod.tfplan.json
+
+      - name: 5. Politicas OPA del proyecto (conftest)
+        working-directory: .
+        run: |
+          docker run --rm -v "$PWD":/project -w /project openpolicyagent/conftest:v0.71.1 verify -p policy
+          docker run --rm -v "$PWD":/project -w /project openpolicyagent/conftest:v0.71.1 test infra/prod.tfplan.json -p policy --all-namespaces
+
+      - name: Reporte de Checkov en la pestana Security
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: checkov-reporte/results_sarif.sarif
+          category: checkov
