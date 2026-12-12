@@ -27,7 +27,19 @@ variable "app_port" {
 }
 
 variable "log_retention_days" {
-  description = "Dias que se guardan los logs de acceso (RNF 6)"
+  description = "Dias que se guardan los logs de acceso (RNF 6)."
   type        = number
   default     = 30
+}
+
+variable "limite_por_segundo" {
+  description = "Peticiones por segundo que acepta la API (RNF 18)."
+  type        = number
+  default     = 500
+}
+
+variable "rafaga_maxima" {
+  description = "Peticiones de golpe que acepta antes de responder 429."
+  type        = number
+  default     = 500
 }

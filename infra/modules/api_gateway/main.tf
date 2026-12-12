@@ -4,7 +4,7 @@ locals {
 
 resource "aws_lb" "api" {
   name                       = "${local.name}-alb"
-  internal                   = true
+  internal                   = true 
   load_balancer_type         = "application"
   subnets                    = var.app_subnet_ids
   security_groups            = [var.sg_alb_id]
@@ -17,7 +17,7 @@ resource "aws_lb_target_group" "api" {
   protocol             = "HTTP"
   target_type          = "ip"
   vpc_id               = var.vpc_id
-  deregistration_delay = 30
+  deregistration_delay = 30 
 
   health_check {
     path                = "/api/actuator/health/liveness"
@@ -30,8 +30,8 @@ resource "aws_lb_target_group" "api" {
 
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.api.arn
-  port              = var.app_port
-  protocol          = "HTTP"
+  port              = var.app_port 
+  protocol          = "HTTP"       
 
   default_action {
     type             = "forward"
@@ -75,6 +75,11 @@ resource "aws_apigatewayv2_stage" "default" {
   api_id      = aws_apigatewayv2_api.this.id
   name        = "$default"
   auto_deploy = true
+
+  default_route_settings {
+    throttling_rate_limit  = var.limite_por_segundo
+    throttling_burst_limit = var.rafaga_maxima
+  }
 
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.acceso.arn
