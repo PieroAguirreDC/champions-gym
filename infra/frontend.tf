@@ -5,6 +5,7 @@ module "frontend" {
   project      = var.project
   env          = var.env
   api_endpoint = module.api_gateway.api_endpoint
+  web_acl_arn  = module.waf.web_acl_arn
 }
 
 locals {
