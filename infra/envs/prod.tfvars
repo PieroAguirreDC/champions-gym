@@ -3,6 +3,7 @@ env        = "prod"
 aws_region = "sa-east-1"
 
 # ---------- Fabrizio ----------
+# correo_alertas: opcional. No se escribe aqui: va en la variable CORREO_ALERTAS de GitHub (crea SNS, que no esta en el diagrama).
 
 # ---------- Piero ----------
 

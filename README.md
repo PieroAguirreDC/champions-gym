@@ -108,3 +108,9 @@ Variables del repositorio (*Settings → Secrets and variables → Actions → V
 Secreto del repositorio (*Settings → Secrets and variables → Actions → Secrets*): `INFRACOST_CLI_AUTHENTICATION_TOKEN`, el token del CLI de Infracost.
 
 Encender después de apagar: *Actions → deploy → Run workflow* y aprobar (tarda unos 30 minutos).
+
+## Pagos, correos y monitoreo (fase 3)
+
+- **Mercado Pago (Checkout Pro):** la API crea el pago y el socio paga en Mercado Pago. Mercado Pago avisa por webhook a `/api/pagos/webhook` (entra por CloudFront); la API consulta el pago y lo registra una sola vez. El token está en SSM (`/champions-gym/prod/mercadopago/access-token`), nunca en el código.
+- **Correos con Amazon SES:** bienvenida al inscribirse y confirmación de pago. Primero se guardan en la tabla `correos.correo_pendiente` y luego se envían, hasta 14 por segundo entre todas las tareas.
+- **Monitoreo en CloudWatch:** dashboard `champions-gym-prod-monitoreo` y alarmas de errores 5xx, API lenta, CPU y espacio de RDS, base de datos no disponible y muchos logins fallidos. Los logs de la API, de API Gateway y de RDS se guardan 30 días.

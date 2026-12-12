@@ -10,12 +10,20 @@ locals {
 
 # ---------- Piero ----------
 locals {
-  app_env_piero     = {}
-  app_secrets_piero = {}
+  app_env_piero = {
+    APP_URL_PUBLICA = local.url_publica # Mercado Pago regresa al socio y envia el webhook a esta URL
+  }
+  app_secrets_piero = {
+    # Token de Mercado Pago: lo guarda Fabrizio en SSM (paso F3.1), nunca va en el codigo.
+    MERCADOPAGO_ACCESS_TOKEN = "arn:aws:ssm:${var.aws_region}:${local.account_id}:parameter/${var.project}/${var.env}/mercadopago/access-token"
+  }
 }
 
 # ---------- Joaquin ----------
 locals {
-  app_env_joaquin     = {}
+  app_env_joaquin = {
+    APP_CORREO_PROVEEDOR = "ses" # en local es "log": el correo solo se escribe en el log
+    APP_CORREO_REMITENTE = var.correo_remitente
+  }
   app_secrets_joaquin = {}
 }

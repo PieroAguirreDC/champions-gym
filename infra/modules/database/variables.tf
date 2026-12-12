@@ -38,3 +38,9 @@ variable "db_username" {
   type    = string
   default = "gym_admin"
 }
+
+variable "log_retention_days" {
+  description = "Dias que se guardan los logs de PostgreSQL (RNF 6)"
+  type        = number
+  default     = 30
+}
