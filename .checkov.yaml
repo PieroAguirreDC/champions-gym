@@ -59,9 +59,6 @@ skip-check:
   - CKV_AWS_145
   # La BD usa usuario y contrasena guardada en SSM, no autenticacion IAM.
   - CKV_AWS_161
-  # TEMPORAL: los logs de acceso de API Gateway y los de PostgreSQL llegan en J3.2 (ese paso quita estas dos lineas).
-  - CKV_AWS_76
-  - CKV_AWS_129
   # La API es Java con Logback, no usa Log4j.
   - CKV_AWS_192
   - CKV2_AWS_47
