@@ -76,6 +76,11 @@ resource "aws_apigatewayv2_stage" "default" {
   name        = "$default"
   auto_deploy = true
 
+  default_route_settings {
+    throttling_rate_limit  = var.limite_por_segundo
+    throttling_burst_limit = var.rafaga_maxima
+  }
+
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.acceso.arn
     format = jsonencode({
