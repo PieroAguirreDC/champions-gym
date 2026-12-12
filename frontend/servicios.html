@@ -40,9 +40,22 @@
       </form>
     </section>
 
-    <!-- Con sesion: reservas -->
+    <!-- Con sesion: membresia, pago y reservas -->
     <section id="con-sesion" hidden>
       <p>Hola, <strong id="nombre-socio"></strong> · <button class="enlace" id="salir">Cerrar sesión</button></p>
+
+      <div class="columnas">
+        <article class="tarjeta">
+          <h2>Mi membresía</h2>
+          <p id="mi-membresia">Cargando...</p>
+        </article>
+
+        <form id="form-pago">
+          <h2>Paga tu membresía</h2>
+          <label>Plan <select name="planId" id="select-planes" required></select></label>
+          <button class="boton">Pagar con Mercado Pago</button>
+        </form>
+      </div>
 
       <form id="form-reserva">
         <h2>Reserva tu turno (1 hora)</h2>
