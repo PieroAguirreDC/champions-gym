@@ -1,5 +1,4 @@
-# Rollback manual (RNF 9): vuelve el servicio a una definicion de tarea anterior
-# (misma imagen y misma configuracion de esa version). Actions -> rollback -> Run workflow.
+# Rollback manual : vuelve el servicio a una definicion de tarea anterior
 name: rollback
 
 on:
