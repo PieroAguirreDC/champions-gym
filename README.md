@@ -114,3 +114,19 @@ Encender después de apagar: *Actions → deploy → Run workflow* y aprobar (ta
 - **Mercado Pago (Checkout Pro):** la API crea el pago y el socio paga en Mercado Pago. Mercado Pago avisa por webhook a `/api/pagos/webhook` (entra por CloudFront); la API consulta el pago y lo registra una sola vez. El token está en SSM (`/champions-gym/prod/mercadopago/access-token`), nunca en el código.
 - **Correos con Amazon SES:** bienvenida al inscribirse y confirmación de pago. Primero se guardan en la tabla `correos.correo_pendiente` y luego se envían, hasta 14 por segundo entre todas las tareas.
 - **Monitoreo en CloudWatch:** dashboard `champions-gym-prod-monitoreo` y alarmas de errores 5xx, API lenta, CPU y espacio de RDS, base de datos no disponible y muchos logins fallidos. Los logs de la API, de API Gateway y de RDS se guardan 30 días.
+
+## Pruebas y evidencias (fase 4)
+
+| RNF | Responsable | Evidencias |
+|---|---|---|
+| 1 al 6 | Piero | [docs/evidencias/rnf-01-06.md](docs/evidencias/rnf-01-06.md) |
+| 7 al 12 | Fabrizio | [docs/evidencias/rnf-07-12.md](docs/evidencias/rnf-07-12.md) |
+| 13 al 18 | Joaquín | [docs/evidencias/rnf-13-18.md](docs/evidencias/rnf-13-18.md) |
+
+Pruebas de carga: *Actions → carga → Run workflow*, con `estatico`, `aforo`, `limite` o `waf` y la URL de CloudFront.
+`estatico`, `aforo` y `limite` se corren antes de conectar el WAF, porque el WAF bloquea a la IP que hace la prueba.
+
+## Costos y apagado
+
+Todo encendido en sa-east-1 cuesta alrededor de US$ 0,18 por hora (US$ 0,14 sin standby), más el WAF (unos US$ 7 al mes).
+Cuando no estén probando: *Actions → apagar → Run workflow* y escribir `APAGAR`. Apagar borra también la base de datos y los logs: tomen antes las capturas.
