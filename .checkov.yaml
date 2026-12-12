@@ -1,4 +1,4 @@
-# Checkov: revision de seguridad de Terraform (fase 2, paso J2.1).
+# Checkov: revision de seguridad de Terraform.
 # BLOQUEA: si encuentra un problema nuevo, el pull request no se puede unir.
 # Las reglas de abajo se saltan A PROPOSITO: son decisiones del diseno, cada una con su motivo.
 # Un problema nuevo se corrige en el codigo; solo si es una decision del diseno se agrega aqui con su motivo.
@@ -30,12 +30,12 @@ skip-check:
   - CKV_AWS_310
   # Los socios estan en Peru, pero no se bloquean paises.
   - CKV_AWS_374
-  # Sin dominio propio CloudFront usa su certificado (*.cloudfront.net); con dominio (J4.4) usa ACM y TLS 1.2.
+  # Sin dominio propio CloudFront usa su certificado (*.cloudfront.net); con dominio usa ACM y TLS 1.2.
   - CKV_AWS_174
   - CKV2_AWS_42
   # Revision del plan: el WAF se crea en J4.2 y su ARN recien se conoce al aplicar.
   - CKV_AWS_68
-  # Usuarios de solo lectura para Piero y Joaquin con consola (RNF 1); no hay SSO en una cuenta personal.
+  # Usuarios de solo lectura para Piero y Joaquin con consola; no hay SSO en una cuenta personal.
   - CKV_AWS_273
   - CKV2_AWS_22
   # Falso positivo: los grupos de seguridad se usan en otros modulos (VPC Link, ALB, ECS y RDS).

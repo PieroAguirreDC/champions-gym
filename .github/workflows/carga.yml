@@ -1,0 +1,34 @@
+# Pruebas de carga con k6 (Actions -> carga -> Run workflow).
+# Se corren ANTES de conectar el WAF: el WAF bloquearia la IP de la prueba (RNF 16).
+name: carga
+
+on:
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: "Script de pruebas/carga sin .js (estatico, aforo, limite o waf)"
+        required: true
+        default: estatico
+        type: string
+      url:
+        description: "URL de CloudFront, por ejemplo https://d1234abcd.cloudfront.net"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Prueba con k6
+        env:
+          PRUEBA: ${{ inputs.prueba }}
+          URL: ${{ inputs.url }}
+        run: |
+          test -f "pruebas/carga/$PRUEBA.js" || { echo "::error::No existe pruebas/carga/$PRUEBA.js"; exit 1; }
+          docker run --rm -i -e URL="${URL%/}" grafana/k6:2.3.0 run - < "pruebas/carga/$PRUEBA.js"

@@ -17,7 +17,7 @@ concurrency:
 
 env:
   IMAGE_TAG: ${{ github.sha }}
-  # Los correos no se escriben en el repositorio: vienen de las variables de GitHub (paso J3.1).
+  
   TF_VAR_correo_remitente: ${{ vars.CORREO_REMITENTE }}
   TF_VAR_correo_alertas: ${{ vars.CORREO_ALERTAS }}
 
@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     # El entorno "produccion" pide la aprobacion de un integrante antes de empezar este trabajo.
     environment: produccion
-    timeout-minutes: 60 # un despliegue normal tarda menos de 15 min (RNF 2); encender de cero, ~40
+    timeout-minutes: 60 # un despliegue normal tarda menos de 15 min; encender de cero, 40
     steps:
       - uses: actions/checkout@v7
 
