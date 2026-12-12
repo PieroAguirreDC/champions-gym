@@ -40,6 +40,16 @@ function datosDe(formulario) {
 
 const formatoHora = new Intl.DateTimeFormat("es-PE", { dateStyle: "medium", timeStyle: "short" });
 
+// "2026-11-20" -> "20/11/2026" (sin pasar por Date, que la moveria un dia por la zona horaria).
+function fecha(iso) {
+  const [anio, mes, dia] = iso.split("-");
+  return `${dia}/${mes}/${anio}`;
+}
+
+function soles(monto) {
+  return "S/ " + Number(monto).toFixed(2);
+}
+
 // ---------- Inicio: aforo de cada sede ----------
 async function cargarAforo() {
   try {
@@ -62,15 +72,17 @@ async function cargarAforo() {
   }
 }
 
-// ---------- Servicios: planes, inscripcion, ingreso y reservas ----------
+// ---------- Servicios: planes, inscripcion, ingreso, reservas y pago ----------
 async function cargarPlanes() {
   const planes = await api("/planes");
   document.getElementById("planes").innerHTML = planes.map((p) => `
       <article class="tarjeta">
         <h3>${esc(p.nombre)}</h3>
-        <p class="precio">S/ ${Number(p.precio).toFixed(2)}</p>
+        <p class="precio">${soles(p.precio)}</p>
         <p class="nota">${esc(p.descripcion)}</p>
       </article>`).join("");
+  document.getElementById("select-planes").innerHTML =
+    planes.map((p) => `<option value="${p.id}">${esc(p.nombre)} · ${soles(p.precio)}</option>`).join("");
 }
 
 async function cargarSesion() {
@@ -79,10 +91,20 @@ async function cargarSesion() {
     document.getElementById("nombre-socio").textContent = socio.nombre;
     document.getElementById("sin-sesion").hidden = true;
     document.getElementById("con-sesion").hidden = false;
-    await Promise.all([cargarSedesParaReservar(), cargarMisReservas()]);
+    await Promise.all([cargarMembresia(), cargarSedesParaReservar(), cargarMisReservas()]);
   } catch (e) {
     document.getElementById("sin-sesion").hidden = false;
     document.getElementById("con-sesion").hidden = true;
+  }
+}
+
+async function cargarMembresia() {
+  const caja = document.getElementById("mi-membresia");
+  try {
+    const m = await api("/membresias/mia");
+    caja.textContent = `Plan ${m.plan}: del ${fecha(m.inicio)} al ${fecha(m.fin)}.`;
+  } catch (e) {
+    caja.textContent = e.message; // "No tienes una membresia vigente"
   }
 }
 
@@ -146,6 +168,53 @@ function iniciarServicios() {
       avisar("aviso", e.message);
     }
   });
+
+  // Pago: la API crea el pago y devuelve la URL de Mercado Pago; al terminar, Mercado Pago
+  // regresa al socio a pago.html y avisa a la API por el webhook (RNF 3).
+  document.getElementById("form-pago").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const boton = evento.submitter;
+    boton.disabled = true;
+    try {
+      const pago = await api("/pagos", {
+        method: "POST",
+        body: JSON.stringify({ planId: Number(datosDe(evento.target).planId) }),
+      });
+      window.location.href = pago.urlPago;
+    } catch (e) {
+      avisar("aviso", e.message);
+      boton.disabled = false;
+    }
+  });
+}
+
+// ---------- Pago: Mercado Pago devuelve al socio a pago.html?pagoId=... ----------
+async function seguirPago() {
+  const caja = document.getElementById("estado-pago");
+  const pagoId = new URLSearchParams(window.location.search).get("pagoId");
+  if (!pagoId) {
+    caja.textContent = "No encontramos el pago.";
+    return;
+  }
+  // El aviso de Mercado Pago puede tardar unos segundos: se consulta cada 3 s durante 1 minuto.
+  for (let intento = 0; intento < 20; intento++) {
+    try {
+      const pago = await api("/pagos/" + encodeURIComponent(pagoId));
+      if (pago.estado === "APROBADO") {
+        caja.textContent = `Pago aprobado: ${soles(pago.monto)} del plan ${pago.plan}. Tu membresía ya está activa.`;
+        return;
+      }
+      if (pago.estado === "RECHAZADO") {
+        caja.textContent = "El pago fue rechazado. Puedes intentarlo de nuevo desde Servicios.";
+        return;
+      }
+    } catch (e) {
+      caja.textContent = e.message;
+      return;
+    }
+    await new Promise((listo) => setTimeout(listo, 3000));
+  }
+  caja.textContent = "Tu pago sigue en proceso. Te enviaremos un correo cuando se confirme.";
 }
 
 // ---------- Arranque ----------
@@ -159,4 +228,7 @@ if (document.body.dataset.pagina === "inicio") {
 }
 if (document.body.dataset.pagina === "servicios") {
   iniciarServicios();
+}
+if (document.body.dataset.pagina === "pago") {
+  seguirPago();
 }
