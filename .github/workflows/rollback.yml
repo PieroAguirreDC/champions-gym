@@ -61,7 +61,8 @@ jobs:
       - name: Comprobar por CloudFront
         working-directory: infra
         run: |
-          terraform init -input=false -backend-config=envs/prod.backend.hcl > /dev/null
+          CUENTA=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config=envs/prod.backend.hcl -backend-config="bucket=champions-gym-tfstate-$CUENTA" > /dev/null
           url=$(terraform output -raw cloudfront_url)
           v=$(curl -s --max-time 5 "$url/api/version" | jq -r '.version')
           echo "Version en linea: $v"

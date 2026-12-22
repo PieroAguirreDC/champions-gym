@@ -36,7 +36,8 @@ jobs:
 
       - name: Comparar AWS con el codigo de main
         run: |
-          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          CUENTA=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config=envs/prod.backend.hcl -backend-config="bucket=champions-gym-tfstate-$CUENTA"
           if ! terraform state list | grep -q "aws_ecs_service"; then
             echo "### La infraestructura esta apagada: no hay nada que comparar." >> "$GITHUB_STEP_SUMMARY"
             exit 0

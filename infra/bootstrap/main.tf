@@ -42,6 +42,6 @@ locals {
 }
 
 output "account_id" {
-  description = "Va en infra/envs/prod.backend.hcl"
+  description = "Completa el nombre del bucket del estado en terraform init"
   value       = local.account_id
 }

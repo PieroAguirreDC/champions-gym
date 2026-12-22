@@ -67,14 +67,15 @@ cd infra/bootstrap && terraform init && terraform apply && cd ../..
 
 # 1. Imagen de la API: la etiqueta es el SHA del commit
 SHA=$(git rev-parse HEAD)
-REGISTRY=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.sa-east-1.amazonaws.com
+CUENTA=$(aws sts get-caller-identity --query Account --output text)
+REGISTRY=$CUENTA.dkr.ecr.sa-east-1.amazonaws.com
 aws ecr get-login-password --region sa-east-1 | docker login --username AWS --password-stdin "$REGISTRY"
 docker build -t "$REGISTRY/champions-gym-api:$SHA" app
 docker push "$REGISTRY/champions-gym-api:$SHA"
 
 # 2. Infraestructura (RDS Multi-AZ y CloudFront tardan entre 20 y 30 minutos)
 cd infra
-terraform init -backend-config=envs/prod.backend.hcl
+terraform init -backend-config=envs/prod.backend.hcl -backend-config="bucket=champions-gym-tfstate-$CUENTA"
 terraform apply -var-file=envs/prod.tfvars -var="image_tag=$SHA"
 
 # 3. Web en S3 y limpieza de la cache de CloudFront
