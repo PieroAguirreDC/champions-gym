@@ -44,5 +44,6 @@ jobs:
 
       - name: Terraform destroy
         run: |
-          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          CUENTA=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config=envs/prod.backend.hcl -backend-config="bucket=champions-gym-tfstate-$CUENTA"
           terraform destroy -input=false -auto-approve -var-file=envs/prod.tfvars -var="image_tag=apagado"

@@ -47,7 +47,8 @@ jobs:
 
       - name: Plan (no toca nada)
         run: |
-          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          CUENTA=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config=envs/prod.backend.hcl -backend-config="bucket=champions-gym-tfstate-$CUENTA"
           terraform plan -input=false -lock=false -var-file=envs/prod.tfvars -var="image_tag=$IMAGE_TAG" -out=prod.tfplan
           terraform show -json prod.tfplan > prod.tfplan.json
           terraform show -no-color prod.tfplan > plan.txt
@@ -118,7 +119,8 @@ jobs:
       - name: 2. Infraestructura (aplica el plan aprobado; actualiza el servicio ECS)
         working-directory: infra
         run: |
-          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          CUENTA=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config=envs/prod.backend.hcl -backend-config="bucket=champions-gym-tfstate-$CUENTA"
           terraform apply -input=false prod.tfplan
           {
             echo "URL=$(terraform output -raw cloudfront_url)"

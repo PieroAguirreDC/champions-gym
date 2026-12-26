@@ -91,7 +91,8 @@ jobs:
 
       - name: 3. Init y validar
         run: |
-          terraform init -input=false -backend-config=envs/prod.backend.hcl
+          CUENTA=$(aws sts get-caller-identity --query Account --output text)
+          terraform init -input=false -backend-config=envs/prod.backend.hcl -backend-config="bucket=champions-gym-tfstate-$CUENTA"
           terraform validate
 
       - name: 3. Plan (solo muestra los cambios, no toca nada)
